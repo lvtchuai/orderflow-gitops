@@ -1,0 +1,34 @@
+# The orderflow application in the dev environment.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orderflow-dev
+  namespace: argocd
+  # When this Application is deleted (for example, this file is removed from
+  # Git), delete what it deployed too, instead of leaving it running unmanaged.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/foreground
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/lvtchuai/orderflow-gitops.git
+    targetRevision: main
+    # The chart is shared by every environment...
+    path: charts/orderflow
+    helm:
+      # ...and each environment adds its own values on top.
+      # The path is relative to the chart directory.
+      valueFiles:
+        - ../../envs/dev/values.yaml
+  destination:
+    # The cluster Argo CD itself runs in.
+    server: https://kubernetes.default.svc
+    namespace: dev
+  syncPolicy:
+    automated:
+      # Remove resources that are no longer in Git.
+      prune: true
+      # Undo manual changes made directly on the cluster.
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
