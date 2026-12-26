@@ -1,0 +1,10 @@
+# Values for the dev environment. Anything not set here comes from
+# charts/orderflow/values.yaml.
+
+image:
+  # Updated by the CI of orderflow-app after each merge to main.
+  tag: ea280e22c4f463528dbaebd115e5776fbf40bdd2
+
+api:
+  # One replica is enough for dev and keeps the laptop light.
+  replicas: 1
