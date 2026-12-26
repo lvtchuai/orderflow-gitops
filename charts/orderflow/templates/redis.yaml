@@ -1,0 +1,78 @@
+# A single Redis instance with no persistence: it holds the queue and the
+# orders in memory, and loses them when the pod restarts. That is accepted for
+# this project and listed as a known limitation.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "orderflow.name" . }}-redis
+  labels:
+    {{- include "orderflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+spec:
+  replicas: 1
+  # Never run two Redis pods at once: stop the old one, then start the new one.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "orderflow.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: redis
+  template:
+    metadata:
+      labels:
+        {{- include "orderflow.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: redis
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        # The "redis" user and group of the official alpine image.
+        runAsUser: 999
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          imagePullPolicy: IfNotPresent
+          # Turn off snapshots and the append-only file: nothing is written to disk.
+          args: ["--save", "", "--appendonly", "no"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          livenessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+            timeoutSeconds: 2
+          resources:
+            {{- toYaml .Values.redis.resources | nindent 12 }}
+          securityContext:
+            {{- include "orderflow.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            # The root filesystem is read-only; Redis still needs a working directory.
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "orderflow.name" . }}-redis
+  labels:
+    {{- include "orderflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "orderflow.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis

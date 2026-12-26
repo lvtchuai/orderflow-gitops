@@ -1,0 +1,44 @@
+name: chart
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: lint and validate chart
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Pinned by digest, so the validator itself cannot change under us.
+      KUBECONFORM: ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
+      KUBERNETES_VERSION: "1.37.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Lint chart
+        run: helm lint charts/orderflow --strict
+
+      # helm lint checks the chart; it does not know Kubernetes. Rendering the
+      # manifests and checking them against the API schema catches misspelled
+      # or misplaced fields before Argo CD ever sees them.
+      - name: Render and validate manifests
+        shell: bash
+        run: |
+          set -euo pipefail
+          validate() {
+            helm template orderflow charts/orderflow "$@" \
+              | docker run --rm -i "$KUBECONFORM" -strict -summary \
+                  -kubernetes-version "$KUBERNETES_VERSION"
+          }
+          echo "== default values"
+          validate
+          for values in envs/*/values.yaml; do
+            [ -e "$values" ] || continue
+            echo "== $values"
+            validate -f "$values"
+          done

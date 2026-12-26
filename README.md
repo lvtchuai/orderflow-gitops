@@ -52,7 +52,7 @@ Demonstrated in [orderflow-app#1](https://github.com/lvtchuai/orderflow-app/pull
 ### Phase 2: Cluster and GitOps delivery
 
 - [ ] kind cluster with 3 nodes, created from a config file in this repository
-- [ ] Helm chart for the API, worker and Redis (probes, resource requests and limits, non-root security context)
+- [x] Helm chart for the API, worker and Redis (probes, resource requests and limits, non-root security context)
 - [ ] Argo CD installed and managing itself through an app-of-apps
 - [ ] `dev` and `prod` environments with separate values
 - [ ] Sealed Secrets, so no secret is stored in Git as plain text

@@ -1,0 +1,45 @@
+# Default values. Each environment overrides what it needs in envs/<env>/values.yaml.
+
+# Resources are named "<nameOverride>-api", "-worker", "-redis".
+# Defaults to the chart name, so names do not depend on the release name.
+nameOverride: ""
+
+image:
+  repository: ghcr.io/lvtchuai/orderflow-app
+  # Git commit SHA of orderflow-app. CI updates this after publishing an image.
+  tag: ea280e22c4f463528dbaebd115e5776fbf40bdd2
+
+api:
+  replicas: 2
+  # Fault injection, used to simulate a bad release. Keep both at "0" normally.
+  errorRate: "0"   # fraction of /orders requests that return 500 (0 to 1)
+  latencyMs: "0"   # delay added to every /orders request
+  resources:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      cpu: 500m
+      memory: 192Mi
+
+worker:
+  replicas: 1
+  # Simulated work per order, in milliseconds.
+  processMs: "200"
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+
+redis:
+  image: redis:7-alpine
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
