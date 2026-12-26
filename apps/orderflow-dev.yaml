@@ -10,16 +10,21 @@ metadata:
     - resources-finalizer.argocd.argoproj.io/foreground
 spec:
   project: default
-  source:
-    repoURL: https://github.com/lvtchuai/orderflow-gitops.git
-    targetRevision: main
-    # The chart is shared by every environment...
-    path: charts/orderflow
-    helm:
-      # ...and each environment adds its own values on top.
-      # The path is relative to the chart directory.
-      valueFiles:
-        - ../../envs/dev/values.yaml
+  # An environment is made of two sources from this repository.
+  sources:
+    # 1. The chart shared by every environment, plus this environment's values.
+    #    The values path is relative to the chart directory.
+    - repoURL: https://github.com/lvtchuai/orderflow-gitops.git
+      targetRevision: main
+      path: charts/orderflow
+      helm:
+        valueFiles:
+          - ../../envs/dev/values.yaml
+    # 2. Plain manifests that belong to this environment only, such as its
+    #    encrypted secrets.
+    - repoURL: https://github.com/lvtchuai/orderflow-gitops.git
+      targetRevision: main
+      path: envs/dev/manifests
   destination:
     # The cluster Argo CD itself runs in.
     server: https://kubernetes.default.svc

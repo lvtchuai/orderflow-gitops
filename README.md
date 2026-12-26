@@ -55,7 +55,7 @@ Demonstrated in [orderflow-app#1](https://github.com/lvtchuai/orderflow-app/pull
 - [x] Helm chart for the API, worker and Redis (probes, resource requests and limits, non-root security context)
 - [ ] Argo CD installed and managing itself through an app-of-apps
 - [ ] `dev` and `prod` environments with separate values
-- [ ] Sealed Secrets, so no secret is stored in Git as plain text
+- [x] Sealed Secrets, so no secret is stored in Git as plain text
 - [ ] CI in `orderflow-app` updates the image tag in this repository after publishing
 
 **Done when:** merging a change in `orderflow-app` results in the new version
