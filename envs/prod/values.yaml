@@ -1,0 +1,22 @@
+# Values for the prod environment. Anything not set here comes from
+# charts/orderflow/values.yaml.
+
+image:
+  # Promotion rule: this tag is changed only through a pull request opened by
+  # a person, by copying a tag that has already run in dev. CI never writes
+  # to this file.
+  tag: ea280e22c4f463528dbaebd115e5776fbf40bdd2
+
+api:
+  # Three replicas, so one pod can fail or be replaced without an outage.
+  replicas: 3
+
+worker:
+  replicas: 2
+
+redis:
+  auth:
+    # Created in the cluster from envs/prod/manifests/redis-auth.sealedsecret.yaml.
+    # prod has its own password; a SealedSecret is bound to its namespace, so
+    # the dev one could not be reused here anyway.
+    existingSecret: redis-auth

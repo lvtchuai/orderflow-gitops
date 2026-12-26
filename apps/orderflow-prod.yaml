@@ -1,0 +1,37 @@
+# The orderflow application in the prod environment.
+#
+# Same chart as dev, different values. What makes prod "prod" is the process:
+# its values change only through reviewed pull requests (see envs/prod/values.yaml).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orderflow-prod
+  namespace: argocd
+  # When this Application is deleted, delete what it deployed too.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/foreground
+spec:
+  project: default
+  sources:
+    # 1. The chart shared by every environment, plus this environment's values.
+    - repoURL: https://github.com/lvtchuai/orderflow-gitops.git
+      targetRevision: main
+      path: charts/orderflow
+      helm:
+        valueFiles:
+          - ../../envs/prod/values.yaml
+    # 2. Manifests that belong to this environment only (encrypted secrets).
+    - repoURL: https://github.com/lvtchuai/orderflow-gitops.git
+      targetRevision: main
+      path: envs/prod/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: prod
+  syncPolicy:
+    # Git is the gate: once a change is merged it is applied automatically,
+    # and manual changes on the cluster are undone.
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
