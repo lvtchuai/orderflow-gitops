@@ -1,0 +1,10 @@
+# Temporary resource for the GitOps demo: it is added by one pull request and
+# removed by the next, to show Argo CD pruning what is no longer in Git.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "orderflow.name" . }}-prune-demo
+  labels:
+    {{- include "orderflow.labels" . | nindent 4 }}
+data:
+  note: "This ConfigMap exists only to demonstrate pruning."
