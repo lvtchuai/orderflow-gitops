@@ -1,0 +1,18 @@
+# The worker receives no traffic. This Service exists so that Prometheus can
+# find the worker pods and scrape their metrics.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "orderflow.name" . }}-worker
+  labels:
+    {{- include "orderflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "orderflow.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+  ports:
+    - name: metrics
+      port: 9100
+      targetPort: metrics
