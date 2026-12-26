@@ -1,0 +1,28 @@
+# The root of the "app of apps" pattern: an Application whose only content is
+# the other Applications, defined as files in apps/.
+#
+# This is the one manifest applied by hand, once per cluster:
+#
+#   kubectl --context kind-orderflow apply -f cluster/root-app.yaml
+#
+# After that, adding a file to apps/ and merging it is how something new gets
+# deployed.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/lvtchuai/orderflow-gitops.git
+    targetRevision: main
+    path: apps
+  destination:
+    server: https://kubernetes.default.svc
+    # Application objects live in the argocd namespace.
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
