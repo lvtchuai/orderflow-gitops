@@ -30,10 +30,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Schemas are downloaded once and reused by every validation below.
+          cache="$RUNNER_TEMP/kubeconform-cache"
+          mkdir -p "$cache"
+          chmod 777 "$cache"
           validate() {
-            helm template orderflow charts/orderflow "$@" \
-              | docker run --rm -i "$KUBECONFORM" -strict -summary \
-                  -kubernetes-version "$KUBERNETES_VERSION"
+            local rendered
+            rendered="$(helm template orderflow charts/orderflow "$@")"
+            # Downloading schemas is the only network call in this check.
+            # Retry it, so a network blip does not fail an unrelated change.
+            for attempt in 1 2 3; do
+              if docker run --rm -i -v "$cache:/cache" "$KUBECONFORM" \
+                   -strict -summary -cache /cache \
+                   -kubernetes-version "$KUBERNETES_VERSION" <<<"$rendered"; then
+                return 0
+              fi
+              echo "validation attempt ${attempt} failed" >&2
+              sleep 5
+            done
+            return 1
           }
           echo "== default values"
           validate
