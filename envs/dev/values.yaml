@@ -8,3 +8,8 @@ image:
 api:
   # One replica is enough for dev and keeps the laptop light.
   replicas: 1
+
+redis:
+  auth:
+    # Created in the cluster from envs/dev/manifests/redis-auth.sealedsecret.yaml.
+    existingSecret: redis-auth
