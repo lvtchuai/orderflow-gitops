@@ -7,9 +7,9 @@ as the only way to change what is running.
 - Application code and CI: [orderflow-app](https://github.com/lvtchuai/orderflow-app)
 - This repository: Helm chart, Argo CD applications, platform components, runbooks
 
-> Status: **work in progress.** Phase 1 is complete; this repository is filled
-> in from Phase 2 onwards. The roadmap below is the plan, and each box is
-> ticked only when the "done when" check has been demonstrated.
+> Status: **work in progress.** Phases 1 and 2 are complete. The roadmap below
+> is the plan, and each box is ticked only when the "done when" check has been
+> demonstrated.
 
 ## Goal
 
@@ -29,8 +29,8 @@ rolled back without anyone touching `kubectl`.
 | Phase | Theme | Status |
 |---|---|---|
 | 1 | Application and CI | Done |
-| 2 | Cluster and GitOps delivery | Next |
-| 3 | Metrics and alerting | Planned |
+| 2 | Cluster and GitOps delivery | Done |
+| 3 | Metrics and alerting | Next |
 | 4 | Logs and traces | Planned |
 | 5 | Progressive delivery and scaling | Planned |
 | 6 | Supply chain security and preview environments | Planned |
@@ -51,15 +51,26 @@ Demonstrated in [orderflow-app#1](https://github.com/lvtchuai/orderflow-app/pull
 
 ### Phase 2: Cluster and GitOps delivery
 
-- [ ] kind cluster with 3 nodes, created from a config file in this repository
-- [x] Helm chart for the API, worker and Redis (probes, resource requests and limits, non-root security context)
-- [ ] Argo CD installed and managing itself through an app-of-apps
-- [x] `dev` and `prod` environments with separate values
-- [x] Sealed Secrets, so no secret is stored in Git as plain text
-- [ ] CI in `orderflow-app` updates the image tag in this repository after publishing
+- [x] kind cluster with 3 nodes, created from a config file in this repository (`cluster/`)
+- [x] Helm chart for the API, worker and Redis (probes, resource requests and limits, non-root security context) ([#1](https://github.com/lvtchuai/orderflow-gitops/pull/1))
+- [x] Argo CD installed and managing itself through an app-of-apps ([#2](https://github.com/lvtchuai/orderflow-gitops/pull/2), `apps/argocd.yaml`)
+- [x] `dev` and `prod` environments with separate values ([#7](https://github.com/lvtchuai/orderflow-gitops/pull/7))
+- [x] Sealed Secrets, so no secret is stored in Git as plain text ([#5](https://github.com/lvtchuai/orderflow-gitops/pull/5), [#6](https://github.com/lvtchuai/orderflow-gitops/pull/6))
+- [x] CI in `orderflow-app` updates the image tag in this repository after publishing ([orderflow-app#2](https://github.com/lvtchuai/orderflow-app/pull/2))
 
 **Done when:** merging a change in `orderflow-app` results in the new version
 running in `dev`, and reverting the commit here rolls it back.
+
+**Demonstrated** on a 3-node kind cluster on a laptop. Each number is a single
+measurement, not an average.
+
+| What | How | Result |
+|---|---|---|
+| Deploy | Merge in `orderflow-app` ([#2](https://github.com/lvtchuai/orderflow-app/pull/2)), nobody runs `kubectl` | New version serving in `dev` after 393 s (pipeline 151 s, the rest is Argo CD polling Git) |
+| Rollback | `git revert` of the deploy commit ([#8](https://github.com/lvtchuai/orderflow-gitops/pull/8)) | Previous version serving again after 150 s |
+| Self-heal | `kubectl scale` the API by hand; delete a Service by hand | Reverted in 0.6 s; recreated in 1.8 s |
+| Prune | Remove a resource from Git ([#4](https://github.com/lvtchuai/orderflow-gitops/pull/4)) | Deleted from the cluster on the next sync |
+| Rebuild from nothing | `./cluster/bootstrap.sh` on a new cluster, sealing key restored from backup | `dev` and `prod` healthy, secrets decrypted, after 176 s |
 
 ### Phase 3: Metrics and alerting
 
@@ -117,17 +128,54 @@ opening a pull request creates its own namespace.
 **Done when:** someone new can read this README and understand the system,
 its failure modes and how it recovers.
 
-## Planned repository layout
-
-Subject to change as phases land.
+## How a change reaches the cluster
 
 ```
-cluster/     kind configuration and bootstrap script
-apps/        Argo CD applications (app-of-apps)
-charts/      Helm chart for orderflow
-envs/        values per environment (dev, prod)
-platform/    monitoring, rollouts, policies and other cluster components
-docs/        runbooks, postmortems, diagrams
+orderflow-app: merge -> test -> build and scan -> publish image
+                                                     |
+                                                     v
+orderflow-gitops: CI commits the new tag to envs/dev/values.yaml
+                                                     |
+                                                     v
+cluster: Argo CD notices the commit and rolls dev to the new image
+```
+
+- **dev** follows `main` of the application automatically.
+- **prod** changes only when a person opens a pull request here that copies a
+  tag from dev into `envs/prod/values.yaml`.
+- **Rolling back** either environment is a `git revert` in this repository.
+
+## Run it yourself
+
+Requires Docker, [kind](https://kind.sigs.k8s.io/), kubectl and Helm.
+
+```bash
+./cluster/bootstrap.sh
+```
+
+The script creates the cluster, installs Argo CD and applies one root
+application. Argo CD then pulls everything else from this repository. It
+prints how to open the Argo CD UI when it finishes.
+
+The SealedSecrets here are encrypted for one specific cluster key. Without a
+backup of that key the applications start but stay not ready, until the
+secrets are sealed again for the new cluster:
+
+```bash
+kubectl create secret generic redis-auth -n dev \
+  --from-literal=password="$(openssl rand -hex 16)" --dry-run=client -o yaml \
+  | kubeseal --format yaml > envs/dev/manifests/redis-auth.sealedsecret.yaml
+```
+
+## Repository layout
+
+```
+cluster/     kind configuration, bootstrap script, root application
+apps/        Argo CD applications (app-of-apps): one file per deployed thing
+charts/      Helm chart for orderflow, shared by every environment
+envs/        per environment: values.yaml and manifests/ (sealed secrets)
+platform/    configuration of cluster components (Argo CD)
+docs/        runbooks, postmortems, diagrams (from Phase 7)
 ```
 
 ## Out of scope
