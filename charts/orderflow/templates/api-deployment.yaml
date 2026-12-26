@@ -35,6 +35,10 @@ spec:
             - name: http
               containerPort: 8000
           env:
+            {{- if .Values.redis.auth.existingSecret }}
+            # Must come before REDIS_URL, which refers to it.
+            {{- include "orderflow.redisPasswordEnv" . | nindent 12 }}
+            {{- end }}
             - name: REDIS_URL
               value: {{ include "orderflow.redisUrl" . | quote }}
             - name: ERROR_RATE

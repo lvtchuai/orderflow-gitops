@@ -24,9 +24,27 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}
 {{- end -}}
 
-{{/* How the API and the worker reach Redis: through its Service name. */}}
+{{/*
+How the API and the worker reach Redis: through its Service name.
+With a password, the URL refers to the REDIS_PASSWORD environment variable.
+Kubernetes replaces $(REDIS_PASSWORD) when it starts the container, so the
+password itself never appears in this chart or in the rendered manifests.
+*/}}
 {{- define "orderflow.redisUrl" -}}
+{{- if .Values.redis.auth.existingSecret -}}
+redis://:$(REDIS_PASSWORD)@{{ include "orderflow.name" . }}-redis:6379/0
+{{- else -}}
 redis://{{ include "orderflow.name" . }}-redis:6379/0
+{{- end -}}
+{{- end -}}
+
+{{/* Environment variable that loads the Redis password from the Secret. */}}
+{{- define "orderflow.redisPasswordEnv" -}}
+- name: REDIS_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.redis.auth.existingSecret }}
+      key: password
 {{- end -}}
 
 {{/* Pod-level security settings shared by the API and the worker. */}}

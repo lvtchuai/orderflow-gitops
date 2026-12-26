@@ -34,8 +34,24 @@ spec:
         - name: redis
           image: {{ .Values.redis.image }}
           imagePullPolicy: IfNotPresent
-          # Turn off snapshots and the append-only file: nothing is written to disk.
-          args: ["--save", "", "--appendonly", "no"]
+          args:
+            # Turn off snapshots and the append-only file: nothing is written to disk.
+            - --save
+            - ""
+            - --appendonly
+            - "no"
+            {{- if .Values.redis.auth.existingSecret }}
+            - --requirepass
+            - $(REDIS_PASSWORD)
+            {{- end }}
+          {{- if .Values.redis.auth.existingSecret }}
+          env:
+            {{- include "orderflow.redisPasswordEnv" . | nindent 12 }}
+            # redis-cli reads this variable, so the readiness probe below
+            # can authenticate without the password appearing in its command.
+            - name: REDISCLI_AUTH
+              value: $(REDIS_PASSWORD)
+          {{- end }}
           ports:
             - name: redis
               containerPort: 6379

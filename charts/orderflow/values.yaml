@@ -36,6 +36,12 @@ worker:
 
 redis:
   image: redis:7-alpine
+  auth:
+    # Name of an existing Secret with a "password" key. When set, Redis
+    # requires that password and the API and worker use it to connect.
+    # Empty means Redis runs without a password (quick local tests only).
+    # The chart only refers to the Secret; it never contains the password.
+    existingSecret: ""
   resources:
     requests:
       cpu: 25m
