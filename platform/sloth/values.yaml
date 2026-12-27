@@ -1,0 +1,8 @@
+# Configuration of Sloth, which turns SLO declarations (PrometheusServiceLevel)
+# into Prometheus recording and alerting rules. Used by apps/sloth.yaml.
+
+# The chart can run a sidecar that clones a repository of shared SLI plugins
+# from GitHub at runtime. This project writes its SLIs as plain PromQL, so the
+# sidecar is off: one container less, and no code pulled in at runtime.
+commonPlugins:
+  enabled: false
