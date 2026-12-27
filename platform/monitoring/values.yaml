@@ -35,3 +35,42 @@ grafana:
     existingSecret: grafana-admin
     userKey: admin-user
     passwordKey: admin-password
+
+alertmanager:
+  alertmanagerSpec:
+    # Mounts the Secret at /etc/alertmanager/secrets/alertmanager-telegram/.
+    # It is created in the cluster from
+    # platform/monitoring/manifests/alertmanager-telegram.sealedsecret.yaml.
+    secrets:
+      - alertmanager-telegram
+  config:
+    route:
+      # Everything goes nowhere by default. The stack ships dozens of alerts
+      # about the cluster itself, including one (Watchdog) that fires all the
+      # time by design; sending them all to chat would bury the ones that matter.
+      receiver: "null"
+      group_by: [alertname, namespace, severity]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        # Only alerts that someone has to act on: the SLO burn-rate alerts.
+        - receiver: telegram
+          matchers:
+            - severity =~ "page|ticket"
+    receivers:
+      - name: "null"
+      - name: telegram
+        telegram_configs:
+          # Both values are read from files, so neither the bot token nor
+          # the chat id appears in this repository.
+          - bot_token_file: /etc/alertmanager/secrets/alertmanager-telegram/bot-token
+            chat_id_file: /etc/alertmanager/secrets/alertmanager-telegram/chat-id
+            send_resolved: true
+            parse_mode: HTML
+            message: |-
+              <b>[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}</b>
+              Environment: {{ .CommonLabels.namespace }}
+              Severity: {{ .CommonLabels.severity }}
+              {{ .CommonAnnotations.summary }}
+              Runbook: {{ .CommonAnnotations.runbook_url }}

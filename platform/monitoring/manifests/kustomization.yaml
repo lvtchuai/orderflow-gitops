@@ -4,6 +4,8 @@ kind: Kustomization
 
 resources:
   - grafana-admin.sealedsecret.yaml
+  # Written by scripts/seal-telegram-secret.sh
+  - alertmanager-telegram.sealedsecret.yaml
 
 # Each dashboard is a plain JSON file here, so it can be reviewed and diffed.
 # Kustomize wraps it in a ConfigMap, and the label makes Grafana load it.
