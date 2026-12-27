@@ -71,7 +71,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Request rate",
+      "title": "Requests",
       "description": "Requests per second handled by the API. Health checks and metric scrapes are not counted.",
       "datasource": {
         "type": "prometheus",
@@ -199,8 +199,8 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Latency p95",
-      "description": "95% of requests are faster than this.",
+      "title": "Latency",
+      "description": "95th percentile: 95% of requests are faster than this.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -267,7 +267,7 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "Queue depth",
+      "title": "Queue",
       "description": "Orders waiting for a worker. A number that keeps growing means the workers cannot keep up.",
       "datasource": {
         "type": "prometheus",
@@ -334,7 +334,7 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "API pods up",
+      "title": "API pods",
       "description": "API pods that Prometheus can scrape.",
       "datasource": {
         "type": "prometheus",
@@ -390,14 +390,14 @@
           "values": false
         },
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "textMode": "auto"
       }
     },
     {
       "id": 7,
       "type": "stat",
-      "title": "Worker pods up",
+      "title": "Workers",
       "description": "Worker pods that Prometheus can scrape.",
       "datasource": {
         "type": "prometheus",
@@ -453,7 +453,7 @@
           "values": false
         },
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "textMode": "auto"
       }
     },
@@ -633,7 +633,8 @@
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "axisSoftMax": 0.01
           }
         },
         "overrides": []
@@ -790,7 +791,8 @@
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "axisSoftMax": 10
           }
         },
         "overrides": []
