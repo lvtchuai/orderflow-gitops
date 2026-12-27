@@ -8,6 +8,8 @@ image:
 api:
   # One replica is enough for dev and keeps the laptop light.
   replicas: 1
+  # The load generator below creates orders all day; keep them for an hour.
+  orderTtlSeconds: "3600"
 
 redis:
   auth:
@@ -17,3 +19,8 @@ redis:
 metrics:
   serviceMonitor:
     enabled: true
+
+# dev has no users, so it generates its own traffic.
+loadgen:
+  enabled: true
+  requestsPerSecond: "2"
