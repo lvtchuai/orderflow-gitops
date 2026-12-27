@@ -8,6 +8,8 @@ image:
 api:
   # One replica is enough for dev and keeps the laptop light.
   replicas: 1
+  # TEMPORARY: end-to-end test of alerting. Half of the /orders requests fail.
+  errorRate: "0.5"
   # The load generator below creates orders all day; keep them for an hour.
   orderTtlSeconds: "3600"
 
