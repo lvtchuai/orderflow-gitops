@@ -14,6 +14,8 @@ api:
   # Fault injection, used to simulate a bad release. Keep both at "0" normally.
   errorRate: "0"   # fraction of /orders requests that return 500 (0 to 1)
   latencyMs: "0"   # delay added to every /orders request
+  # How long an order stays readable before Redis removes it, in seconds.
+  orderTtlSeconds: "86400"
   resources:
     requests:
       cpu: 50m
@@ -33,6 +35,12 @@ worker:
     limits:
       cpu: 250m
       memory: 128Mi
+
+loadgen:
+  # A small traffic generator, for environments that have no users.
+  # Without traffic there are no request metrics to chart or alert on.
+  enabled: false
+  requestsPerSecond: "2"
 
 metrics:
   serviceMonitor:

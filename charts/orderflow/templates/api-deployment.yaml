@@ -45,6 +45,8 @@ spec:
               value: {{ .Values.api.errorRate | quote }}
             - name: LATENCY_MS
               value: {{ .Values.api.latencyMs | quote }}
+            - name: ORDER_TTL_SECONDS
+              value: {{ .Values.api.orderTtlSeconds | quote }}
           # Liveness: is the process alive? Failing it restarts the container.
           # /healthz does not check Redis, so a Redis outage does not restart
           # every API pod.
