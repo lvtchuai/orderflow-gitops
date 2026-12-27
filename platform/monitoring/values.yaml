@@ -1,0 +1,37 @@
+# Configuration of the monitoring stack (kube-prometheus-stack):
+# Prometheus, Alertmanager, Grafana, node-exporter and kube-state-metrics.
+# Used by apps/monitoring.yaml.
+
+# On kind these control-plane components cannot be scraped from inside the
+# cluster. Leaving them on only produces permanent "target down" alerts.
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    # By default Prometheus only picks up ServiceMonitors, PodMonitors and
+    # rules labelled with this Helm release. Setting these to false makes it
+    # pick them up from every namespace, so an application can ship its own
+    # monitors and alerts next to its Deployment.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    # Metrics are kept in the pod's own storage and are lost when the cluster
+    # is rebuilt. Two days is plenty for a local cluster.
+    retention: 2d
+
+grafana:
+  # The admin login comes from a Secret that is created in the cluster from
+  # platform/monitoring/manifests/grafana-admin.sealedsecret.yaml.
+  # Without this the chart generates a random password every time it is
+  # rendered, which does not work when Argo CD re-renders the chart.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
