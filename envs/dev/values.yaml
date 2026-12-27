@@ -20,6 +20,9 @@ metrics:
   serviceMonitor:
     enabled: true
 
+slo:
+  enabled: true
+
 # dev has no users, so it generates its own traffic.
 loadgen:
   enabled: true
