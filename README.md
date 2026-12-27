@@ -7,7 +7,7 @@ as the only way to change what is running.
 - Application code and CI: [orderflow-app](https://github.com/lvtchuai/orderflow-app)
 - This repository: Helm chart, Argo CD applications, platform components, runbooks
 
-> Status: **work in progress.** Phases 1 and 2 are complete. The roadmap below
+> Status: **work in progress.** Phases 1 to 3 are complete. The roadmap below
 > is the plan, and each box is ticked only when the "done when" check has been
 > demonstrated.
 
@@ -30,8 +30,8 @@ rolled back without anyone touching `kubectl`.
 |---|---|---|
 | 1 | Application and CI | Done |
 | 2 | Cluster and GitOps delivery | Done |
-| 3 | Metrics and alerting | In progress |
-| 4 | Logs and traces | Planned |
+| 3 | Metrics and alerting | Done |
+| 4 | Logs and traces | Next |
 | 5 | Progressive delivery and scaling | Planned |
 | 6 | Supply chain security and preview environments | Planned |
 | 7 | Chaos, game days and documentation | Planned |
@@ -90,8 +90,29 @@ SealedSecret stored here.
 **Done when:** turning on `ERROR_RATE` in `dev` produces a chat alert within
 minutes, and the alert points to the runbook that explains what to do.
 
-**So far:** the monitoring stack is running and scrapes the application in
-both environments. The application dashboard is a JSON file in this repository
+**Demonstrated** by simulating a bad release in `dev`
+([#23](https://github.com/lvtchuai/orderflow-gitops/pull/23): half of the
+`/orders` requests fail while the pods stay healthy) and responding to it by
+the runbook. Each number is a single measurement.
+
+| What | Result |
+|---|---|
+| Detection | The SLO alert fired in Prometheus 65 s after the bad version started serving |
+| Notification | The Telegram message arrived 74 s after the bad version started serving |
+| Response | The runbook's first cause matched; a `git revert` pull request ([#24](https://github.com/lvtchuai/orderflow-gitops/pull/24)) was merged 42 s after the message |
+| Recovery | The fixed version was serving 174 s after the message; users saw errors for 248 s in total |
+
+The test also found a real bug. Alerts fired for `prod`, which had no traffic:
+both environments shared one SLO identity, so the prod alert read dev's data.
+Every earlier test had applied one environment at a time. Fixed in
+[#25](https://github.com/lvtchuai/orderflow-gitops/pull/25).
+
+Alert messages as they arrive in Telegram, here from a delivery test sent by
+hand and its resolution:
+
+![Telegram chat showing a FIRING and a RESOLVED alert message with environment, severity, summary and runbook link](docs/img/telegram-alert-delivery.jpg)
+
+The application dashboard is a JSON file in this repository
 (`platform/monitoring/manifests/dashboards/orderflow.json`); here it shows `dev`
 under the steady traffic of its load generator:
 
