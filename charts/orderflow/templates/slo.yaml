@@ -17,7 +17,11 @@ metadata:
     {{- include "orderflow.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
-  service: {{ $job }}
+  # Sloth identifies an SLO by "<service>-<slo name>", and the generated
+  # alerts select their data by that identity alone. The environment is part
+  # of the service name so that dev and prod never share an identity: without
+  # it, the prod alerts fired on dev's errors.
+  service: {{ $job }}-{{ .Release.Namespace }}
   # Added to every generated rule and alert, so an alert says which
   # environment it is about.
   labels:
