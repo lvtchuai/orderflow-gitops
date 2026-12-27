@@ -1,0 +1,75 @@
+{{- if .Values.slo.enabled }}
+{{- $job := printf "%s-api" (include "orderflow.name" .) }}
+{{- $match := printf "namespace=%q,job=%q" .Release.Namespace $job }}
+# Service level objectives for the API.
+#
+# This is the whole declaration. Sloth reads it and generates the recording
+# rules and the multi-window burn-rate alerts, so nobody writes those by hand.
+#
+# "{{ "{{.window}}" }}" is filled in by Sloth with each time window it needs
+# (5m, 30m, 1h, 6h, ...). It is written escaped here because Helm uses the
+# same brace syntax.
+apiVersion: sloth.slok.dev/v1
+kind: PrometheusServiceLevel
+metadata:
+  name: {{ $job }}
+  labels:
+    {{- include "orderflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  service: {{ $job }}
+  # Added to every generated rule and alert, so an alert says which
+  # environment it is about.
+  labels:
+    namespace: {{ .Release.Namespace }}
+  slos:
+    # Availability: the share of requests that do not fail with a 5xx.
+    - name: requests-availability
+      objective: {{ .Values.slo.availability.objective }}
+      description: Requests to the order API are not answered with a server error.
+      sli:
+        events:
+          # "or vector(0)": with no failed requests at all there is no 5xx
+          # series, and the ratio would be missing instead of zero.
+          errorQuery: (sum(rate(http_requests_total{ {{- $match -}} ,status=~"5.."}[{{ "{{.window}}" }}])) or vector(0))
+          totalQuery: sum(rate(http_requests_total{ {{- $match -}} }[{{ "{{.window}}" }}]))
+      alerting:
+        name: OrderflowApiErrorBudgetBurn
+        labels:
+          namespace: {{ .Release.Namespace }}
+        annotations:
+          summary: The order API in {{ .Release.Namespace }} is failing requests fast enough to exhaust its error budget.
+          runbook_url: {{ .Values.slo.runbookBaseUrl }}/api-error-budget-burn.md
+        pageAlert:
+          labels:
+            severity: page
+        ticketAlert:
+          labels:
+            severity: ticket
+    # Latency: the share of requests answered within the threshold.
+    # "Slow" requests are counted as the total minus the histogram bucket
+    # at the threshold, so the threshold must be one of the bucket bounds.
+    - name: requests-latency
+      objective: {{ .Values.slo.latency.objective }}
+      description: Requests to the order API are answered within {{ .Values.slo.latency.thresholdSeconds }} seconds.
+      sli:
+        events:
+          errorQuery: >-
+            sum(rate(http_request_duration_seconds_count{ {{- $match -}} }[{{ "{{.window}}" }}]))
+            -
+            sum(rate(http_request_duration_seconds_bucket{ {{- $match -}} ,le={{ .Values.slo.latency.thresholdSeconds | quote }}}[{{ "{{.window}}" }}]))
+          totalQuery: sum(rate(http_request_duration_seconds_count{ {{- $match -}} }[{{ "{{.window}}" }}]))
+      alerting:
+        name: OrderflowApiLatencyBudgetBurn
+        labels:
+          namespace: {{ .Release.Namespace }}
+        annotations:
+          summary: The order API in {{ .Release.Namespace }} is slow often enough to exhaust its latency budget.
+          runbook_url: {{ .Values.slo.runbookBaseUrl }}/api-latency-budget-burn.md
+        pageAlert:
+          labels:
+            severity: page
+        ticketAlert:
+          labels:
+            severity: ticket
+{{- end }}

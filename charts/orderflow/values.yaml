@@ -50,6 +50,23 @@ metrics:
     enabled: false
     interval: 15s
 
+slo:
+  # Declares the API's service level objectives as a PrometheusServiceLevel,
+  # from which Sloth generates recording rules and burn-rate alerts.
+  # Needs Sloth and the Prometheus Operator in the cluster.
+  enabled: false
+  availability:
+    # Percentage of requests that must not fail with a 5xx, over 30 days.
+    objective: 99.9
+  latency:
+    # Percentage of requests that must be answered within the threshold.
+    objective: 99
+    # Must be one of the histogram bucket bounds in the application:
+    # 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5
+    thresholdSeconds: "0.25"
+  # Each alert links to <runbookBaseUrl>/<alert>.md
+  runbookBaseUrl: https://github.com/lvtchuai/orderflow-gitops/blob/main/docs/runbooks
+
 redis:
   image: redis:7-alpine
   auth:
