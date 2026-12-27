@@ -13,3 +13,7 @@ redis:
   auth:
     # Created in the cluster from envs/dev/manifests/redis-auth.sealedsecret.yaml.
     existingSecret: redis-auth
+
+metrics:
+  serviceMonitor:
+    enabled: true

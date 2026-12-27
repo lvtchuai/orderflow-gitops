@@ -20,3 +20,7 @@ redis:
     # prod has its own password; a SealedSecret is bound to its namespace, so
     # the dev one could not be reused here anyway.
     existingSecret: redis-auth
+
+metrics:
+  serviceMonitor:
+    enabled: true
