@@ -107,10 +107,10 @@ both environments shared one SLO identity, so the prod alert read dev's data.
 Every earlier test had applied one environment at a time. Fixed in
 [#25](https://github.com/lvtchuai/orderflow-gitops/pull/25).
 
-Alert messages as they arrive in Telegram, here from a delivery test sent by
-hand and its resolution:
+The alert from that test as it arrived in Telegram, at both severities, each
+with a link to its runbook:
 
-![Telegram chat showing a FIRING and a RESOLVED alert message with environment, severity, summary and runbook link](docs/img/telegram-alert-delivery.jpg)
+![Telegram chat showing two FIRING OrderflowApiErrorBudgetBurn messages for dev, one with severity page and one with severity ticket, each with a summary and a runbook link](docs/img/telegram-alert-delivery.jpg)
 
 The application dashboard is a JSON file in this repository
 (`platform/monitoring/manifests/dashboards/orderflow.json`); here it shows `dev`
