@@ -1,0 +1,18 @@
+# Manifests that belong to the monitoring stack and are not part of its chart.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - grafana-admin.sealedsecret.yaml
+
+# Each dashboard is a plain JSON file here, so it can be reviewed and diffed.
+# Kustomize wraps it in a ConfigMap, and the label makes Grafana load it.
+configMapGenerator:
+  - name: orderflow-dashboard
+    files:
+      - dashboards/orderflow.json
+    options:
+      # Keep a stable name, so an edit updates the ConfigMap in place.
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
