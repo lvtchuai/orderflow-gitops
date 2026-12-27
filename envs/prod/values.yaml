@@ -24,3 +24,6 @@ redis:
 metrics:
   serviceMonitor:
     enabled: true
+
+slo:
+  enabled: true
