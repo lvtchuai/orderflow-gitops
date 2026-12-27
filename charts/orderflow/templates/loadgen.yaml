@@ -1,0 +1,100 @@
+{{- if .Values.loadgen.enabled }}
+# A small traffic generator. An environment with no users produces no request
+# metrics, so there would be nothing for dashboards, SLOs or a canary analysis
+# to measure. This sends a steady trickle of real requests through the API
+# Service. It is meant for dev only.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "orderflow.name" . }}-loadgen
+  labels:
+    {{- include "orderflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: loadgen
+data:
+  loadgen.py: |
+    """Creates an order, reads it back, and repeats at a fixed rate."""
+    import json
+    import os
+    import time
+    import urllib.error
+    import urllib.request
+
+    target = os.environ["TARGET_URL"]
+    interval = 1 / float(os.environ["REQUESTS_PER_SECOND"])
+    ok = failed = 0
+    last_report = time.monotonic()
+
+    while True:
+        started = time.monotonic()
+        try:
+            request = urllib.request.Request(
+                f"{target}/orders",
+                data=json.dumps({"item": "loadgen", "quantity": 1}).encode(),
+                headers={"content-type": "application/json"},
+            )
+            with urllib.request.urlopen(request, timeout=5) as response:
+                order_id = json.load(response)["id"]
+            urllib.request.urlopen(f"{target}/orders/{order_id}", timeout=5).close()
+            ok += 1
+        except (urllib.error.URLError, TimeoutError, KeyError, ValueError):
+            # Failures are expected when a bad release is being simulated.
+            # Keep going: the point is to keep traffic flowing.
+            failed += 1
+        if time.monotonic() - last_report >= 60:
+            print(json.dumps({"msg": "loadgen", "ok": ok, "failed": failed}), flush=True)
+            ok = failed = 0
+            last_report = time.monotonic()
+        time.sleep(max(0.0, interval - (time.monotonic() - started)))
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "orderflow.name" . }}-loadgen
+  labels:
+    {{- include "orderflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: loadgen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "orderflow.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: loadgen
+  template:
+    metadata:
+      labels:
+        {{- include "orderflow.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: loadgen
+    spec:
+      securityContext:
+        {{- include "orderflow.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: loadgen
+          # The application image already has Python; no extra image to
+          # pull, scan or keep up to date.
+          image: {{ include "orderflow.image" . }}
+          imagePullPolicy: IfNotPresent
+          command: ["python", "/scripts/loadgen.py"]
+          env:
+            # Goes through the Service, like any other client would.
+            - name: TARGET_URL
+              value: "http://{{ include "orderflow.name" . }}-api:8000"
+            - name: REQUESTS_PER_SECOND
+              value: {{ .Values.loadgen.requestsPerSecond | quote }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            {{- include "orderflow.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: {{ include "orderflow.name" . }}-loadgen
+{{- end }}
