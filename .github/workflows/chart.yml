@@ -17,6 +17,9 @@ jobs:
       # Pinned by digest, so the validator itself cannot change under us.
       KUBECONFORM: ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
       KUBERNETES_VERSION: "1.37.0"
+      # Schemas for custom resources such as ServiceMonitor, which are not
+      # part of Kubernetes itself.
+      CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -42,7 +45,9 @@ jobs:
             for attempt in 1 2 3; do
               if docker run --rm -i -v "$cache:/cache" "$KUBECONFORM" \
                    -strict -summary -cache /cache \
-                   -kubernetes-version "$KUBERNETES_VERSION" <<<"$rendered"; then
+                   -kubernetes-version "$KUBERNETES_VERSION" \
+                   -schema-location default \
+                   -schema-location "$CRD_SCHEMAS" <<<"$rendered"; then
                 return 0
               fi
               echo "validation attempt ${attempt} failed" >&2
