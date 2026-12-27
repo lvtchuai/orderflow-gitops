@@ -90,9 +90,15 @@ SealedSecret stored here.
 **Done when:** turning on `ERROR_RATE` in `dev` produces a chat alert within
 minutes, and the alert points to the runbook that explains what to do.
 
-**So far:** the monitoring stack is running. The `prod` namespace as Grafana
-shows it, with CPU and memory measured against the requests and limits set in
-the chart:
+**So far:** the monitoring stack is running and scrapes the application in
+both environments. The application dashboard is a JSON file in this repository
+(`platform/monitoring/manifests/dashboards/orderflow.json`); here it shows `dev`
+under the steady traffic of its load generator:
+
+![The orderflow dashboard in Grafana for dev: 4 requests per second, 0% errors, latency, queue depth and pod counts, with request rate by route and by status](docs/img/grafana-orderflow-dashboard.jpg)
+
+The `prod` namespace in one of the dashboards that ship with the stack, with
+CPU and memory measured against the requests and limits set in the chart:
 
 ![Grafana dashboard for the prod namespace: CPU and memory utilisation against requests and limits, and CPU usage per pod for the API, worker and Redis](docs/img/grafana-prod-compute-resources.jpg)
 
