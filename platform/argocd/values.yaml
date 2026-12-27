@@ -1,0 +1,9 @@
+# Configuration of Argo CD itself.
+#
+# Used in two places, which must stay identical:
+#   - cluster/bootstrap.sh, for the one manual install on a new cluster
+#   - apps/argocd.yaml, through which Argo CD then manages itself
+#
+# To change Argo CD (for example its Git polling interval), change this file
+# in a pull request. Nothing is overridden yet: the chart defaults are in use.
+{}

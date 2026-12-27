@@ -1,0 +1,40 @@
+# Argo CD managing itself.
+#
+# cluster/bootstrap.sh installs Argo CD once with Helm. This Application
+# describes that same installation (same chart, same version, same release
+# name, same values), so from then on upgrading or reconfiguring Argo CD is a
+# pull request like any other change.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+  # No finalizer on purpose: deleting this Application must never delete
+  # Argo CD itself.
+spec:
+  project: default
+  sources:
+    # The chart comes from the Argo project's Helm repository...
+    - repoURL: https://argoproj.github.io/argo-helm
+      chart: argo-cd
+      # Keep in sync with ARGOCD_CHART_VERSION in cluster/bootstrap.sh.
+      targetRevision: 10.20.14
+      helm:
+        releaseName: argocd
+        valueFiles:
+          - $values/platform/argocd/values.yaml
+    # ...and its values come from this repository.
+    - repoURL: https://github.com/lvtchuai/orderflow-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      selfHeal: true
+      # Never delete parts of Argo CD automatically.
+      prune: false
+    syncOptions:
+      # Argo CD's own CRDs are too large for client-side apply.
+      - ServerSideApply=true
