@@ -72,6 +72,15 @@ measurement, not an average.
 | Prune | Remove a resource from Git ([#4](https://github.com/lvtchuai/orderflow-gitops/pull/4)) | Deleted from the cluster on the next sync |
 | Rebuild from nothing | `./cluster/bootstrap.sh` on a new cluster, sealing key restored from backup | `dev` and `prod` healthy, secrets decrypted, after 176 s |
 
+The rebuild was later needed for real: the local Docker data, and the cluster
+with it, was lost in a machine migration. With the full platform in Git (seven
+applications by then, including monitoring and alerting), everything was
+Synced and Healthy 212 s after the script started, with all four sealed
+secrets decrypted by the restored key. That run also found two bugs in the
+script, which only showed up on a machine in an unexpected state: it depended
+on the machine's own Helm repository cache, and it could not be run a second
+time once the sealing key was in place. Both are fixed.
+
 The `dev` environment as Argo CD sees it: every resource comes from this
 repository, and the `redis-auth` Secret is produced in the cluster from the
 SealedSecret stored here.

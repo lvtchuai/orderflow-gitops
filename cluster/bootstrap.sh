@@ -37,7 +37,11 @@ fi
 k wait --for=condition=Ready nodes --all --timeout=180s
 
 echo "==> Sealed Secrets key"
-if [ -f "$SEALING_KEY_BACKUP" ]; then
+if k -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key -o name 2>/dev/null | grep -q .; then
+  # Makes the script safe to run again: the backup carries metadata from the
+  # cluster it was taken from and cannot be applied over an existing key.
+  echo "    a sealing key is already in the cluster, leaving it as it is"
+elif [ -f "$SEALING_KEY_BACKUP" ]; then
   # Restored before the controller exists, so it starts with the old key and
   # can decrypt the SealedSecrets already in Git.
   k apply -f "$SEALING_KEY_BACKUP"
@@ -47,6 +51,15 @@ else
 fi
 
 echo "==> Argo CD (chart ${ARGOCD_CHART_VERSION})"
+# Helm reads this machine's own list of chart repositories even though the
+# chart below is fetched by URL, and it refuses to run when the cache for any
+# of them is missing. Give it an empty list and its own cache, so the result
+# does not depend on what happens to be configured on this machine.
+helm_home="$(mktemp -d)"
+trap 'rm -rf "$helm_home"' EXIT
+: > "$helm_home/repositories.yaml"
+HELM_REPOSITORY_CONFIG="$helm_home/repositories.yaml" \
+HELM_REPOSITORY_CACHE="$helm_home/cache" \
 helm upgrade --install argocd argo-cd \
   --repo https://argoproj.github.io/argo-helm \
   --version "$ARGOCD_CHART_VERSION" \
