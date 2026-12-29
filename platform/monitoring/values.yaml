@@ -35,6 +35,14 @@ grafana:
     existingSecret: grafana-admin
     userKey: admin-user
     passwordKey: admin-password
+  # Data sources next to the Prometheus one the chart sets up itself. Each has
+  # a fixed uid, so dashboards and links between data sources can refer to it.
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      access: proxy
+      url: http://loki.monitoring:3100
 
 alertmanager:
   alertmanagerSpec:
