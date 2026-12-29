@@ -1,0 +1,30 @@
+# Loki: log storage. Alloy pushes the logs of every Pod here and Grafana reads
+# them back.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: loki
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    # The open-source Loki chart lives in the community repository since
+    # March 2026; the chart in grafana.github.io is the Enterprise one.
+    - repoURL: https://grafana-community.github.io/helm-charts
+      chart: loki
+      targetRevision: 22.8.0
+      helm:
+        releaseName: loki
+        valueFiles:
+          - $values/platform/loki/values.yaml
+    - repoURL: https://github.com/lvtchuai/orderflow-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    # Next to Grafana, which queries it.
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
