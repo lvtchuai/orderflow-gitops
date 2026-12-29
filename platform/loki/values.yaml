@@ -1,0 +1,52 @@
+# Loki stores the logs of every Pod. The chart's defaults build a distributed
+# Loki with caches, a gateway and self-test Pods; on a laptop cluster one
+# process that keeps everything on its own disk is enough.
+deploymentMode: SingleBinary
+
+loki:
+  # One tenant, so clients do not have to send a tenant header.
+  auth_enabled: false
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: filesystem
+  # The chart refuses to render without a schema.
+  schemaConfig:
+    configs:
+      - from: "2024-04-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+  limits_config:
+    retention_period: 48h
+  # Retention is only enforced when the compactor is told to do it.
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+
+singleBinary:
+  replicas: 1
+
+# The components of the distributed modes.
+read:
+  replicas: 0
+write:
+  replicas: 0
+backend:
+  replicas: 0
+
+# Everything below is switched off to save memory: an nginx in front of Loki,
+# two memcached caches, a Pod that writes test logs, and the Helm test.
+gateway:
+  enabled: false
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
