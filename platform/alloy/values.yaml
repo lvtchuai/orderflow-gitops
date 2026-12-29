@@ -1,0 +1,53 @@
+# Alloy collects the logs of every Pod and pushes them to Loki.
+controller:
+  # Logs are read through the Kubernetes API, the same way `kubectl logs`
+  # does, so one Deployment is enough and no directory of the node has to be
+  # mounted into the Pod. The usual alternative is a DaemonSet that reads the
+  # log files on each node: cheaper for the API server on a big cluster, but
+  # it needs host access.
+  type: deployment
+  replicas: 1
+
+alloy:
+  configMap:
+    # Four blocks wired into one pipeline:
+    # find Pods -> label them -> read their logs -> push to Loki.
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      // Only labels with few distinct values. Things like an order id or a
+      // trace id stay inside the log line and are filtered at query time;
+      // as labels they would create one stream per value.
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_component"]
+          target_label  = "component"
+        }
+      }
+
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.write.default.receiver]
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "http://loki:3100/loki/api/v1/push"
+        }
+      }
