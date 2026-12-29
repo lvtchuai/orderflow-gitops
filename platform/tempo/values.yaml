@@ -1,0 +1,11 @@
+# Tempo stores traces. The chart runs it as one process with the traces on
+# its own disk, which is what a laptop cluster needs.
+tempo:
+  # Do not send anonymous usage reports to Grafana Labs.
+  reportingEnabled: false
+  # Traces are for looking at what just happened; one day is enough here.
+  retention: 24h
+
+# The chart's default is kept for storage: traces live in the Pod's own
+# scratch volume and are lost when the Pod is replaced. That is acceptable
+# for a day of traces on a cluster that can be rebuilt from Git.

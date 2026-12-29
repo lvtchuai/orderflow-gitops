@@ -43,6 +43,11 @@ grafana:
       uid: loki
       access: proxy
       url: http://loki.monitoring:3100
+    - name: Tempo
+      type: tempo
+      uid: tempo
+      access: proxy
+      url: http://tempo.monitoring:3200
 
 alertmanager:
   alertmanagerSpec:

@@ -1,0 +1,29 @@
+# Tempo: trace storage. The application sends traces here over OTLP and
+# Grafana reads them back.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tempo
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    # The Tempo chart moved to the community repository; the one in
+    # grafana.github.io is deprecated.
+    - repoURL: https://grafana-community.github.io/helm-charts
+      chart: tempo
+      targetRevision: 3.2.2
+      helm:
+        releaseName: tempo
+        valueFiles:
+          - $values/platform/tempo/values.yaml
+    - repoURL: https://github.com/lvtchuai/orderflow-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
