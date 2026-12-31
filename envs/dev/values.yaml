@@ -10,6 +10,9 @@ api:
   replicas: 1
   # The load generator below creates orders all day; keep them for an hour.
   orderTtlSeconds: "3600"
+  # TEMPORARY: Phase 4 end-to-end test. Half of the /orders requests fail.
+  # Revert this as soon as the alert has been followed to a trace and a log line.
+  errorRate: "0.5"
 
 redis:
   auth:
