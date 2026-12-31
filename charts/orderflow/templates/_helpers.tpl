@@ -64,3 +64,16 @@ capabilities:
   drop:
     - ALL
 {{- end -}}
+
+{{/*
+Environment variables that switch tracing on in the API and the worker.
+The resource attributes are put on every span. The namespace doubles as the
+environment name, so traces from dev and prod can be told apart although
+both run the same service names.
+*/}}
+{{- define "orderflow.tracingEnv" -}}
+- name: OTEL_EXPORTER_OTLP_ENDPOINT
+  value: {{ .Values.tracing.endpoint | quote }}
+- name: OTEL_RESOURCE_ATTRIBUTES
+  value: {{ printf "deployment.environment.name=%s,k8s.namespace.name=%s" .Release.Namespace .Release.Namespace | quote }}
+{{- end -}}
