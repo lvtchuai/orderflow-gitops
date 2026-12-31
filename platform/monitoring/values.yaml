@@ -43,11 +43,41 @@ grafana:
       uid: loki
       access: proxy
       url: http://loki.monitoring:3100
+      jsonData:
+        # From a log line to its trace: Grafana looks for a trace id in each
+        # line it shows and puts a "View trace" link next to it that opens
+        # that trace in Tempo.
+        derivedFields:
+          - name: trace_id
+            # The application writes JSON with a space after the colon.
+            matcherRegex: '"trace_id": "(\w+)"'
+            datasourceUid: tempo
+            # "$$" is a literal "$". Grafana replaces "$name" in provisioning
+            # files with environment variables, and this one must reach
+            # Grafana as "${__value.raw}": the text the regex captured.
+            url: '$${__value.raw}'
+            urlDisplayLabel: View trace
     - name: Tempo
       type: tempo
       uid: tempo
       access: proxy
       url: http://tempo.monitoring:3200
+      jsonData:
+        # From a span to its log lines: a "Logs for this span" link that runs
+        # a Loki query for the trace id in the namespace the span came from.
+        # The pod is left out of the query on purpose, so the lines of the
+        # API and the worker for the same order show up together.
+        tracesToLogsV2:
+          datasourceUid: loki
+          # Look a little before and after the span.
+          spanStartTimeShift: -5m
+          spanEndTimeShift: 5m
+          # Span attribute on the left, Loki label on the right.
+          tags:
+            - key: k8s.namespace.name
+              value: namespace
+          customQuery: true
+          query: '{$${__tags}} |= "$${__trace.traceId}"'
 
 alertmanager:
   alertmanagerSpec:
