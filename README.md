@@ -7,7 +7,7 @@ as the only way to change what is running.
 - Application code and CI: [orderflow-app](https://github.com/lvtchuai/orderflow-app)
 - This repository: Helm chart, Argo CD applications, platform components, runbooks
 
-> Status: **work in progress.** Phases 1 to 3 are complete. The roadmap below
+> Status: **work in progress.** Phases 1 to 4 are complete. The roadmap below
 > is the plan, and each box is ticked only when the "done when" check has been
 > demonstrated.
 
@@ -31,8 +31,8 @@ rolled back without anyone touching `kubectl`.
 | 1 | Application and CI | Done |
 | 2 | Cluster and GitOps delivery | Done |
 | 3 | Metrics and alerting | Done |
-| 4 | Logs and traces | Next |
-| 5 | Progressive delivery and scaling | Planned |
+| 4 | Logs and traces | Done |
+| 5 | Progressive delivery and scaling | Next |
 | 6 | Supply chain security and preview environments | Planned |
 | 7 | Chaos, game days and documentation | Planned |
 
@@ -134,13 +134,78 @@ CPU and memory measured against the requests and limits set in the chart:
 
 ### Phase 4: Logs and traces
 
-- [ ] Loki with a log collector
-- [ ] OpenTelemetry instrumentation in the app, with the trace carried from the API through Redis to the worker
-- [ ] Tempo for traces
-- [ ] Grafana correlation between metrics, traces and logs
+- [x] Loki with a log collector (Loki [#29](https://github.com/lvtchuai/orderflow-gitops/pull/29), Alloy [#30](https://github.com/lvtchuai/orderflow-gitops/pull/30), Loki data source in Grafana [#31](https://github.com/lvtchuai/orderflow-gitops/pull/31))
+- [x] OpenTelemetry instrumentation in the app, with the trace carried from the API through Redis to the worker ([app #5](https://github.com/lvtchuai/orderflow-app/pull/5), [app #6](https://github.com/lvtchuai/orderflow-app/pull/6), [app #7](https://github.com/lvtchuai/orderflow-app/pull/7); switched on per environment by `tracing.endpoint` in the chart, [#33](https://github.com/lvtchuai/orderflow-gitops/pull/33))
+- [x] Tempo for traces ([#32](https://github.com/lvtchuai/orderflow-gitops/pull/32))
+- [x] Grafana correlation between metrics, traces and logs ([#34](https://github.com/lvtchuai/orderflow-gitops/pull/34): a log panel on the `orderflow` dashboard, **View trace** on every log line that has a trace id, **Related logs** on every trace)
 
 **Done when:** starting from an alert, one can reach the failing trace and the
 exact log line without searching by hand.
+
+**Demonstrated** by repeating the Phase 3 fault in `dev` ([#35](https://github.com/lvtchuai/orderflow-gitops/pull/35): half of the
+`/orders` requests fail) and following the alert to its cause through Grafana
+only, without `kubectl`. Each number is a single measurement.
+
+| What | Result |
+|---|---|
+| Detection | The SLO alert fired 152 s after the bad version started serving, and the Telegram message arrived within the next minute. With half of the requests failing, the one-hour window needs about 104 s to pass its 1.44% threshold |
+| From alert to cause | Under 7 minutes from the Telegram message to the failing trace on screen, by this path: dashboard, log panel, **View trace**. This is an upper bound read from the timestamps of the message and of the screenshot below, not a stopwatch time |
+| What the logs showed | 1,234 `request` lines with status 500 during the fault: 831 for `POST /orders` and 403 for `GET /orders/{order_id}` |
+| What the trace showed | One span, `POST /orders` with status 500, and no Redis span. A healthy trace has six spans from two services. So the request failed inside the API before it reached Redis, and neither Redis nor the worker was involved |
+| Recovery | Reverted by pull request ([#36](https://github.com/lvtchuai/orderflow-gitops/pull/36)); the fixed version was serving 72 s after the merge. The fault ran for 13 min 34 s while it was investigated, about 16% of the monthly error budget at steady traffic |
+| Alert after the fix | The `page` alert stopped firing 30 minutes after the fixed version started serving, at the moment the fault left the alert's 30-minute window. The `ticket` alert was still firing then; its expression keeps it firing until the fault leaves the 6-hour window |
+
+The test changed the runbook ([#37](https://github.com/lvtchuai/orderflow-gitops/pull/37)): its first checks now go through the
+log panel and the trace, and it no longer says a `ticket` alert clears within
+2 hours of the fix. The alert's second pair of windows ends with a 6-hour
+window, so the correct figure is up to 6 hours.
+
+A healthy order in Tempo. The API answers in 4 ms; the worker picks the order
+up from Redis and its 202 ms of work belong to the same trace:
+
+![A trace in Grafana for POST /orders with 2 services and 6 spans: the API span and its Redis command, then the worker's "process order" span with three Redis commands](docs/img/tempo-trace-api-and-worker.jpg)
+
+A log line of the API in Loki. Grafana finds the `trace_id` field and offers
+**View trace**, which opens that trace in Tempo:
+
+![A JSON log line in Grafana Explore with method, route, status, duration, trace_id and span_id, and a View trace button above it](docs/img/loki-log-line-view-trace.jpg)
+
+The failing request from the test, reached from its log line:
+
+![A trace in Grafana marked "Error: 500" for POST /orders, with 1 service and 1 span](docs/img/tempo-failing-trace.jpg)
+
+Two things the new signals found on their own:
+
+- **A logging bug, in the first hour of having Loki.** Counting lines by
+  logger showed the API writing every request twice, plus a line for every
+  probe and scrape: 262 lines a minute from Uvicorn's access logger next to
+  240 from the application's own. Fixed in [app #4](https://github.com/lvtchuai/orderflow-app/pull/4).
+- **Version skew during a rolling update.** Right after tracing was switched
+  on in `dev`, Tempo held 21 traces that started at the worker instead of the
+  API, all within 8 seconds of the new pods starting. Old API pods were still
+  creating orders without trace context while new workers processed them. The
+  worker handles such orders normally, which is the case its unit tests cover.
+
+**First promotion to `prod`** ([#38](https://github.com/lvtchuai/orderflow-gitops/pull/38)): `ea280e2` to `fa4dc86`, the tag that
+had passed the test above in `dev`, with tracing switched on. Argo CD applied
+it 32 s after the merge and all five new pods were ready 50 s after the merge.
+The three API pods were replaced one at a time, with no restarts. A request to
+`prod` then produced a six-span trace tagged `deployment.environment.name=prod`.
+The promotion also carried the logging fix: the `prod` API wrote 330 lines in
+the 5 minutes before it, every one a probe or a scrape, and 1 line in a
+5-minute window after it, for the one real request.
+
+Decisions, and what each one costs:
+
+| Decision | Why | Cost |
+|---|---|---|
+| Loki as one process on a local disk, with the caches switched off | The cluster is a laptop. The chart's default chunk cache alone requests 9,830 Mi of memory | No redundancy; logs are kept for 48 hours and are lost when the cluster is rebuilt |
+| Alloy as one Deployment that reads logs through the Kubernetes API | No host directories mounted and no privileged container | Every log line passes through the API server. A large cluster would use a DaemonSet that reads the node's log files |
+| Four Loki labels only: namespace, pod, container, component | Each combination of label values is a separate stream. A trace id is unique per request, so as a label it would create one stream per request | Level, route, status and trace id stay in the JSON line, so filtering on them parses JSON at query time |
+| The worker's polling loop creates no traces | It asks Redis for work all day; without a rule, every poll would be a trace. A sampler drops Redis spans that have no parent, and the worker continues the trace stored with the order | An order created without trace context starts a new, shorter trace at the worker |
+| OTLP over gRPC to Tempo, port 4317 | It is the default of the OpenTelemetry exporter. Tempo also accepts OTLP over HTTP on 4318, used here only to send a test span with `curl` | None found at this size |
+| Tempo without a volume, traces kept for 24 hours | Traces are for looking at recent requests, not for history | Traces are lost when the pod restarts |
+| Tracing is off unless `tracing.endpoint` is set | The same image runs everywhere; the chart still installs on a cluster without Tempo, and `prod` got tracing only by promotion | One more value per environment |
 
 ### Phase 5: Progressive delivery and scaling
 
@@ -222,7 +287,7 @@ cluster/     kind configuration, bootstrap script, root application
 apps/        Argo CD applications (app-of-apps): one file per deployed thing
 charts/      Helm chart for orderflow, shared by every environment
 envs/        per environment: values.yaml and manifests/ (sealed secrets)
-platform/    configuration of cluster components (Argo CD)
+platform/    configuration of cluster components (Argo CD, monitoring, Sloth, Loki, Alloy, Tempo)
 docs/        runbooks, postmortems, diagrams (from Phase 7)
 ```
 
