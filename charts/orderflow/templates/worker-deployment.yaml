@@ -41,6 +41,9 @@ spec:
               value: {{ include "orderflow.redisUrl" . | quote }}
             - name: WORKER_PROCESS_MS
               value: {{ .Values.worker.processMs | quote }}
+            {{- if .Values.tracing.endpoint }}
+            {{- include "orderflow.tracingEnv" . | nindent 12 }}
+            {{- end }}
           # The worker serves no requests, so it has no readiness probe.
           # Liveness uses the metrics endpoint. Limitation: that endpoint runs
           # in its own thread, so a stuck work loop would not be detected.

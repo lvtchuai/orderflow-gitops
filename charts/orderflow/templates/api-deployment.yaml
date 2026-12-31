@@ -47,6 +47,9 @@ spec:
               value: {{ .Values.api.latencyMs | quote }}
             - name: ORDER_TTL_SECONDS
               value: {{ .Values.api.orderTtlSeconds | quote }}
+            {{- if .Values.tracing.endpoint }}
+            {{- include "orderflow.tracingEnv" . | nindent 12 }}
+            {{- end }}
           # Liveness: is the process alive? Failing it restarts the container.
           # /healthz does not check Redis, so a Redis outage does not restart
           # every API pod.

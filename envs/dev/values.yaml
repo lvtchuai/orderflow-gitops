@@ -20,6 +20,10 @@ metrics:
   serviceMonitor:
     enabled: true
 
+tracing:
+  # Tempo's OTLP gRPC port. Installed by apps/tempo.yaml.
+  endpoint: http://tempo.monitoring:4317
+
 slo:
   enabled: true
 

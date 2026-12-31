@@ -50,6 +50,12 @@ metrics:
     enabled: false
     interval: 15s
 
+tracing:
+  # Address of an OTLP gRPC endpoint that receives traces, for example
+  # http://tempo.monitoring:4317. Empty means the API and the worker create
+  # and send no traces. The image must be one that supports tracing.
+  endpoint: ""
+
 slo:
   # Declares the API's service level objectives as a PrometheusServiceLevel,
   # from which Sloth generates recording rules and burn-rate alerts.
