@@ -28,7 +28,34 @@ being processed by the workers.
    kubectl --context kind-orderflow -n monitoring port-forward svc/monitoring-grafana 3000:80
    ```
 
-2. **Did something just deploy?** Most incidents follow a change.
+2. **Read the failing requests.** On the same dashboard, open the row "Logs".
+   The panel "Failed requests, warnings and errors" lists every `request` line
+   with a 5xx status, with its route and duration. No `kubectl` is needed.
+
+3. **Open the trace of one failing request.** Expand a log line and click
+   **View trace**. Compare it with a healthy `POST /orders` trace, which has
+   six spans from two services:
+
+   ```
+   orderflow-api     POST /orders
+   orderflow-api       HSET EXPIRE LPUSH      (Redis)
+   orderflow-worker    process order
+   orderflow-worker      EXISTS, HSET, HSET   (Redis)
+   ```
+
+   The first span that is missing or marked as an error says where to look.
+   Example from the test on 2027-01-01: the failing trace had one span,
+   `POST /orders` with status 500, and no Redis span. So the request failed
+   inside the API before it reached Redis, and neither Redis nor the worker
+   was involved.
+
+   From a trace, **Related logs** shows every log line of that request, from
+   the API and the worker. It runs `{namespace="dev"} |= "<trace id>"`.
+
+   Traces exist only in environments where `tracing.endpoint` is set in
+   `envs/<env>/values.yaml`. Without it, use the logs panel and step 6.
+
+4. **Did something just deploy?** Most incidents follow a change.
 
    ```bash
    git log --oneline -5 -- envs/dev/values.yaml charts/
@@ -36,14 +63,14 @@ being processed by the workers.
 
    The "Version per pod" table on the dashboard shows what is running now.
 
-3. **Is fault injection switched on?** It must be `0` outside of a test.
+5. **Is fault injection switched on?** It must be `0` outside of a test.
 
    ```bash
    kubectl --context kind-orderflow -n dev get deploy orderflow-api \
      -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="ERROR_RATE")].value}{"\n"}'
    ```
 
-4. **Are the pods and Redis healthy?**
+6. **Are the pods and Redis healthy?**
 
    ```bash
    kubectl --context kind-orderflow -n dev get pods
@@ -68,8 +95,12 @@ changes, and Git keeps the record of what was done during the incident.
 
 - "Error ratio" on the dashboard is back to about 0%.
 - The alert resolves **later than the errors stop**, because it looks back over
-  a time window. A `page` alert usually resolves 5 to 30 minutes after the fix;
-  a `ticket` alert can stay firing for up to 2 hours. That is expected.
+  a time window, and the longer the errors lasted, the longer it takes. Each
+  alert has two pairs of windows and stays firing while either pair is above
+  its threshold. What ends a pair is its short window: 5 or 30 minutes for
+  `page`, 2 or 6 hours for `ticket`. So a `page` alert resolves 5 to 30 minutes
+  after the fix, and a `ticket` alert can stay firing for up to 6 hours. That
+  is expected.
 
 ## Escalate
 
