@@ -5,7 +5,7 @@ image:
   # Promotion rule: this tag is changed only through a pull request opened by
   # a person, by copying a tag that has already run in dev. CI never writes
   # to this file.
-  tag: ea280e22c4f463528dbaebd115e5776fbf40bdd2
+  tag: fa4dc86078951b4d1e8d00a4faa0f2325f4365bb
 
 api:
   # Three replicas, so one pod can fail or be replaced without an outage.
@@ -24,6 +24,10 @@ redis:
 metrics:
   serviceMonitor:
     enabled: true
+
+tracing:
+  # Tempo's OTLP gRPC port. Installed by apps/tempo.yaml.
+  endpoint: http://tempo.monitoring:4317
 
 slo:
   enabled: true
