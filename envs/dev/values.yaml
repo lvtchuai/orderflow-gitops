@@ -3,7 +3,7 @@
 
 image:
   # Updated by the CI of orderflow-app after each merge to main.
-  tag: d3aef85790fd03e555638a49010a4cbf4b7f4a7b
+  tag: 8f7773a6c62969b0bbe4bebba98021dda0319e76
 
 api:
   # One replica is enough for dev and keeps the laptop light.
