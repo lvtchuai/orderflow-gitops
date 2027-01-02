@@ -27,9 +27,6 @@ api:
                 podTemplateHashValue: Latest
       - setWeight: 50
       - pause: {duration: 1m}
-  # Trial release (phase 5, step 5): a harmless change to the pod template,
-  # to watch the analysis pass. Adds 1 ms to every /orders request.
-  latencyMs: "1"
   shutdownDelaySeconds: 5
   # The load generator below creates orders all day; keep them for an hour.
   orderTtlSeconds: "3600"
