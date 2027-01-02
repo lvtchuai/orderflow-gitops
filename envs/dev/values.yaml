@@ -18,8 +18,8 @@ api:
       - setWeight: 50
       - pause: {duration: 1m}
   # Practice run: a harmless change to the pod template, which makes this a
-  # new release. Adds 1 ms to every /orders request.
-  latencyMs: "1"
+  # new release. Adds 2 ms to every /orders request.
+  latencyMs: "2"
   shutdownDelaySeconds: 5
   # The load generator below creates orders all day; keep them for an hour.
   orderTtlSeconds: "3600"
