@@ -23,6 +23,24 @@ api:
     limits:
       cpu: 500m
       memory: 192Mi
+  rollout:
+    # Runs the API as an Argo Rollouts Rollout instead of a Deployment, so a
+    # new version is released in steps. Needs the Argo Rollouts controller
+    # in the cluster. Off by default, so the chart still installs without it.
+    enabled: false
+    # For moving a running environment from Deployment to Rollout without a
+    # gap: keeps the Deployment next to the Rollout. Both sets of pods carry
+    # the same labels, so the Service sends traffic to both. Set it in one
+    # pull request, then remove it in the next once the Rollout is healthy.
+    keepDeployment: false
+    # What a release does, in order. After the last step the new version
+    # takes all pods. The weights assume at least 4 replicas; with fewer,
+    # each step rounds up to whole pods.
+    steps:
+      - setWeight: 25
+      - pause: {duration: 1m}
+      - setWeight: 50
+      - pause: {duration: 1m}
 
 worker:
   replicas: 1

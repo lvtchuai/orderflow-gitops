@@ -6,8 +6,12 @@ image:
   tag: fa4dc86078951b4d1e8d00a4faa0f2325f4365bb
 
 api:
-  # One replica is enough for dev and keeps the laptop light.
-  replicas: 1
+  # Four replicas, so a canary can start at one pod in four (25%).
+  replicas: 4
+  rollout:
+    enabled: true
+    # Temporary, while dev moves from the Deployment to the Rollout.
+    keepDeployment: true
   # The load generator below creates orders all day; keep them for an hour.
   orderTtlSeconds: "3600"
 
