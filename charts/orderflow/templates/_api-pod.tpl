@@ -34,6 +34,15 @@ spec:
         {{- if .Values.tracing.endpoint }}
         {{- include "orderflow.tracingEnv" . | nindent 8 }}
         {{- end }}
+        {{- if .Values.api.rollout.enabled }}
+        # The Downward API: Kubernetes passes the pod one of its own labels.
+        # Argo Rollouts gives the old and the new version different values,
+        # so the API can say in each answer which of the two gave it.
+        - name: APP_REVISION
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['rollouts-pod-template-hash']
+        {{- end }}
       # Liveness: is the process alive? Failing it restarts the container.
       # /healthz does not check Redis, so a Redis outage does not restart
       # every API pod.
