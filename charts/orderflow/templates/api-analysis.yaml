@@ -1,0 +1,61 @@
+{{- if and .Values.api.rollout.enabled .Values.api.rollout.analysis.enabled }}
+{{- $a := .Values.api.rollout.analysis }}
+{{- /*
+Selects the series of the new version only. {{args.canary-hash}} is not Helm:
+Argo Rollouts fills it in when it starts an analysis.
+*/ -}}
+{{- $match := printf "namespace=%q,rollouts_pod_template_hash=\"{{args.canary-hash}}\"" .Release.Namespace }}
+# An AnalysisTemplate describes a measurement: whom to ask, what to ask, and
+# which answers pass. A Rollout step runs it against the new version while
+# that version has only a share of the pods; a failed run aborts the release.
+#
+# Needs the API ServiceMonitor (metrics.serviceMonitor.enabled), which puts
+# the rollouts_pod_template_hash label on the series.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ include "orderflow.name" . }}-api-error-rate
+  labels:
+    {{- include "orderflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  args:
+    # The pod template hash of the version being released. The Rollout step
+    # passes it in with `podTemplateHashValue: Latest`.
+    - name: canary-hash
+  metrics:
+    # Share of the new version's requests that were answered with a 5xx.
+    - name: error-ratio
+      interval: {{ $a.interval }}
+      count: {{ $a.count }}
+      # One measurement over the limit fails the run.
+      failureLimit: 0
+      # An empty result means the new version received no requests. That
+      # passes here and is judged by request-rate below, so that "no data"
+      # ends as Inconclusive and not as a failure or a silent pass.
+      successCondition: len(result) == 0 || result[0] <= {{ $a.maxErrorRatio }}
+      provider:
+        prometheus:
+          address: {{ $a.prometheusAddress }}
+          # "or vector(0)": a version that has never failed has no 5xx series
+          # at all, and the division would return nothing instead of 0.
+          # "> 0": with no requests the division would be 0/0.
+          query: |
+            (sum(rate(http_requests_total{ {{- $match -}} ,status=~"5.."}[{{ $a.window }}])) or vector(0))
+            /
+            (sum(rate(http_requests_total{ {{- $match -}} }[{{ $a.window }}])) > 0)
+    # Requests per second reaching the new version. Without enough of them
+    # the error ratio says nothing.
+    - name: request-rate
+      interval: {{ $a.interval }}
+      count: {{ $a.count }}
+      successCondition: result[0] >= {{ $a.minRequestsPerSecond }}
+      # Never true. With both conditions set, a measurement that meets
+      # neither is Inconclusive: the Rollout pauses and waits for a person.
+      failureCondition: result[0] < 0
+      provider:
+        prometheus:
+          address: {{ $a.prometheusAddress }}
+          query: |
+            sum(rate(http_requests_total{ {{- $match -}} }[{{ $a.window }}])) or vector(0)
+{{- end }}

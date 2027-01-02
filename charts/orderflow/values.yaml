@@ -46,6 +46,28 @@ api:
       - pause: {duration: 1m}
       - setWeight: 50
       - pause: {duration: 1m}
+    analysis:
+      # Creates the AnalysisTemplate "<name>-api-error-rate", which asks
+      # Prometheus how the new version alone is doing. It only runs when a
+      # step in `steps` above refers to it; see envs/dev/values.yaml.
+      # Needs metrics.serviceMonitor.enabled.
+      enabled: false
+      # Where Argo Rollouts reaches Prometheus from inside the cluster.
+      prometheusAddress: http://monitoring-kube-prometheus-prometheus.monitoring:9090
+      # Each measurement looks at this much recent traffic. The step before
+      # the analysis should pause at least this long, so the window is full.
+      window: 2m
+      # Number of measurements, and the time between them.
+      count: 4
+      interval: 30s
+      # A measurement fails when more than this share of the new version's
+      # requests got a 5xx. Far above the SLO on purpose: one pod measured
+      # for two minutes is noisy. Smaller regressions are for the burn-rate
+      # alerts to catch.
+      maxErrorRatio: "0.05"
+      # Below this the new version is not getting enough traffic to judge,
+      # and the release waits for a person instead of passing unmeasured.
+      minRequestsPerSecond: "0.2"
 
 worker:
   replicas: 1
