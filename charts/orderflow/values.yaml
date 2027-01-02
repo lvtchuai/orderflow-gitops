@@ -16,6 +16,11 @@ api:
   latencyMs: "0"   # delay added to every /orders request
   # How long an order stays readable before Redis removes it, in seconds.
   orderTtlSeconds: "86400"
+  # Seconds a pod keeps serving after it is told to stop, so requests still
+  # being routed to it are answered. 0 stops at once, which drops a few
+  # requests each time a pod is replaced. Must stay well under the pod's
+  # 30-second termination grace period.
+  shutdownDelaySeconds: 0
   resources:
     requests:
       cpu: 50m

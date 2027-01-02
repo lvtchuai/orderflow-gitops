@@ -10,6 +10,7 @@ api:
   replicas: 4
   rollout:
     enabled: true
+  shutdownDelaySeconds: 5
   # The load generator below creates orders all day; keep them for an hour.
   orderTtlSeconds: "3600"
 
