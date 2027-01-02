@@ -1,0 +1,11 @@
+# Configuration of Argo Rollouts, the controller behind the Rollout kind.
+# Used by apps/argo-rollouts.yaml.
+
+controller:
+  # The chart runs two controller pods by default, one active and one standby
+  # (leader election). A standby only helps when it sits on another machine;
+  # here every node is a container on one laptop.
+  replicas: 1
+
+# The chart's web dashboard stays off (its default). A Rollout is read with
+# the kubectl plugin (`kubectl argo rollouts get rollout ...`) and in Argo CD.
