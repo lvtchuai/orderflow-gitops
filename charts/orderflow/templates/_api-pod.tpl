@@ -53,6 +53,16 @@ spec:
         periodSeconds: 5
         timeoutSeconds: 3
         failureThreshold: 2
+      {{- if .Values.api.shutdownDelaySeconds }}
+      # When a pod is being removed, Kubernetes tells the Service to stop
+      # sending it requests and tells the container to stop, both at once.
+      # Requests already on their way can arrive after the process has quit.
+      # Sleeping first keeps the pod serving until the Service has caught up.
+      lifecycle:
+        preStop:
+          sleep:
+            seconds: {{ .Values.api.shutdownDelaySeconds }}
+      {{- end }}
       resources:
         {{- toYaml .Values.api.resources | nindent 8 }}
       securityContext:
