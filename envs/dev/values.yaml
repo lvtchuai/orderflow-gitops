@@ -10,8 +10,6 @@ api:
   replicas: 4
   rollout:
     enabled: true
-    # Temporary, while dev moves from the Deployment to the Rollout.
-    keepDeployment: true
   # The load generator below creates orders all day; keep them for an hour.
   orderTtlSeconds: "3600"
 
