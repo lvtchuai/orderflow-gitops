@@ -1,0 +1,31 @@
+{{- if .Values.api.rollout.enabled }}
+# A Rollout does the job of the API Deployment, with one difference: it
+# releases a new version in steps (a canary) instead of all at once.
+# Needs the Argo Rollouts controller, installed by apps/argo-rollouts.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: {{ include "orderflow.name" . }}-api
+  labels:
+    {{- include "orderflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels:
+      {{- include "orderflow.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  strategy:
+    canary:
+      # Same rule as the Deployment had: start a new pod before stopping an
+      # old one, so capacity never drops during an update.
+      maxUnavailable: 0
+      maxSurge: 1
+      # No traffic router is configured, so a weight is reached by pod count:
+      # the Service spreads requests over all ready pods, and 25% of 4 pods
+      # is 1 pod on the new version.
+      steps:
+        {{- toYaml .Values.api.rollout.steps | nindent 8 }}
+  template:
+    {{- include "orderflow.apiPodTemplate" . | nindent 4 }}
+{{- end }}
