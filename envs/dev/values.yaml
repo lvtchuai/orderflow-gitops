@@ -10,16 +10,6 @@ api:
   replicas: 4
   rollout:
     enabled: true
-    # Practice run (phase 5, step 3): at 25% the release waits for a person
-    # to promote or abort it, instead of moving on after one minute.
-    steps:
-      - setWeight: 25
-      - pause: {}
-      - setWeight: 50
-      - pause: {duration: 1m}
-  # Practice run: a harmless change to the pod template, which makes this a
-  # new release. Adds 1 ms to every /orders request.
-  latencyMs: "1"
   shutdownDelaySeconds: 5
   # The load generator below creates orders all day; keep them for an hour.
   orderTtlSeconds: "3600"
