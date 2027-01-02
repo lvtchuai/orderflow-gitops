@@ -16,6 +16,13 @@ spec:
     matchLabels:
       {{- include "orderflow.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: api
+  {{- if .Values.api.rollout.enabled }}
+  # Copies this pod label onto every series as rollouts_pod_template_hash.
+  # Argo Rollouts puts it on each pod and gives the old and the new version
+  # different values, so a query can look at the new version on its own.
+  podTargetLabels:
+    - rollouts-pod-template-hash
+  {{- end }}
   endpoints:
     # The name of the Service port, not its number.
     - port: http
